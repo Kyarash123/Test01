@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سامانه هوشمند حمل بار و لجستیک</title>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #0d1220;
+            --bg-card: rgba(13, 18, 32, 0.85);
+            --bg-card-hover: rgba(20, 28, 48, 0.95);
+            --accent-cyan: #00f0ff;
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-pink: #ec4899;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border-color: rgba(59, 130, 246, 0.25);
+            --border-glow: rgba(0, 240, 255, 0.4);
+            --shadow-glow: 0 0 30px rgba(0, 240, 255, 0.15);
+            --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --radius-sm: 8px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+            --font-main: 'Vazirmatn', 'Segoe UI', 'Tahoma', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', 'Monaco', monospace;
+            --transition-smooth: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            --transition-bounce: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 80px;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            overflow-x: hidden;
+            position: relative;
+            min-height: 100vh;
+        }
+
+        #networkCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(59, 130, 246, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.04) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridPulse 4s ease-in-out infinite;
+        }
+
+        @keyframes gridPulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+            z-index: 2;
+            pointer-events: none;
+            animation: scanlineMove 5s linear infinite;
+            opacity: 0.4;
+        }
+
+        @keyframes scanlineMove {
+            0% { top: -2px; }
+            100% { top: 100%; }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(10, 14, 23, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            transition: var(--transition-smooth);
+        }
+
+        .navbar.scrolled {
+            background: rgba(10, 14, 23, 0.95);
+            border-bottom-color: var(--border-glow);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .navbar .container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 14px;
+            padding-bottom: 14px;
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 1.2rem;
+            letter-spacing: -0.5px;
+        }
+
+        .navbar-brand .logo-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            color: #fff;
+            animation: logoGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes logoGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(0, 240, 255, 0.7); }
+        }
+
+        .navbar-links {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .navbar-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.85rem;
+            padding: 8px 14px;
+            border-radius: 20px;
+            transition: var(--transition-smooth);
+            position: relative;
+            white-space: nowrap;
+        }
+
+        .navbar-links a:hover,
+        .navbar-links a.active {
+            color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.08);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.1);
+        }
+
+        .navbar-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            right: 50%;
+            transform: translateX(50%);
+            width: 0;
+            height: 2px;
+            background: var(--accent-cyan);
+            border-radius: 2px;
+            transition: var(--transition-smooth);
+        }
+
+        .navbar-links a:hover::after,
+        .navbar-links a.active::after {
+            width: 60%;
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 6px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            transition: var(--transition-smooth);
+        }
+
+        .hamburger span {
+            width: 24px;
+            height: 2px;
+            background: var(--text-primary);
+            border-radius: 2px;
+            transition: var(--transition-smooth);
+        }
+
+        .hamburger:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        }
+
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding-top: 80px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .hero-content {
+            width: 100%;
+            text-align: center;
+            padding: 40px 0;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 30px;
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            color: var(--accent-cyan);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 24px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        .hero h1 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            line-height: 1.3;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, #fff 0%, var(--accent-cyan) 40%, var(--accent-blue) 70%, var(--accent-purple) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeInUp 0.8s ease-out 0.2s both;
+        }
+
+        .hero p {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            max-width: 700px;
+            margin: 0 auto 32px;
+            animation: fadeInUp 0.8s ease-out 0.4s both;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            animation: fadeInUp 0.8s ease-out 0.6s both;
+        }
+
+        .btn {
+            padding: 14px 32px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+            font-family: var(--font-main);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(0, 240, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 8px 35px rgba(0, 240, 255, 0.5);
+            transform: translateY(-3px);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.05);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.15);
+            transform: translateY(-3px);
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 32px;
+            justify-content: center;
+            margin-top: 48px;
+            flex-wrap: wrap;
+            animation: fadeInUp 0.8s ease-out 0.8s both;
+        }
+
+        .hero-stat {
+            text-align: center;
+        }
+
+        .hero-stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+            font-family: var(--font-mono);
+        }
+
+        .hero-stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        section {
+            padding: 80px 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .section-title .subtitle {
+            font-size: 0.85rem;
+            color: var(--accent-cyan);
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .section-title .subtitle::before,
+        .section-title .subtitle::after {
+            content: '';
+            width: 40px;
+            height: 1px;
+            background: var(--accent-cyan);
+            opacity: 0.5;
+        }
+
+        .section-title h2 {
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -0.5px;
+        }
+
+        .section-title .description {
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 16px auto 0;
+            font-size: 1rem;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 32px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            transition: var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+            opacity: 0;
+            transition: var(--transition-smooth);
+        }
+
+        .card:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--border-glow);
+            box-shadow: var(--shadow-card), var(--shadow-glow);
+            transform: translateY(-5px);
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 16px;
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            color: var(--accent-cyan);
+            transition: var(--transition-smooth);
+        }
+
+        .card:hover .card-icon {
+            background: rgba(0, 240, 255, 0.15);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        .card h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 12px;
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.7;
+        }
+
+        .card .card-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 12px;
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent-blue);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            margin-top: 24px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        table th {
+            background: rgba(0, 240, 255, 0.06);
+            color: var(--accent-cyan);
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 16px;
+            text-align: right;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        table td {
+            padding: 14px 16px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+            transition: var(--transition-smooth);
+        }
+
+        table tr:hover td {
+            background: rgba(0, 240, 255, 0.03);
+            color: var(--text-primary);
+        }
+
+        table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .process-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 32px;
+        }
+
+        .process-step {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 20px 24px;
+            text-align: center;
+            transition: var(--transition-smooth);
+            position: relative;
+        }
+
+        .process-step:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.12);
+            transform: translateY(-3px);
+        }
+
+        .process-step .step-number {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+        }
+
+        .process-step h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 6px;
+        }
+
+        .process-step p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .risk-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            padding: 18px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            margin-bottom: 12px;
+            transition: var(--transition-smooth);
+        }
+
+        .risk-item:hover {
+            border-color: rgba(239, 68, 68, 0.4);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.1);
+        }
+
+        .risk-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .risk-text h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .risk-text p {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        .roadmap {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            position: relative;
+            padding-right: 30px;
+            margin-top: 32px;
+        }
+
+        .roadmap::before {
+            content: '';
+            position: absolute;
+            right: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--accent-cyan), var(--accent-purple), transparent);
+            opacity: 0.5;
+        }
+
+        .roadmap-item {
+            position: relative;
+            padding: 20px 0 20px 20px;
+            transition: var(--transition-smooth);
+        }
+
+        .roadmap-item::before {
+            content: '';
+            position: absolute;
+            right: -25px;
+            top: 28px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--bg-primary);
+            border: 3px solid var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+            transition: var(--transition-smooth);
+        }
+
+        .roadmap-item:hover::before {
+            background: var(--accent-cyan);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.7);
+        }
+
+        .roadmap-item h4 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            margin-bottom: 6px;
+        }
+
+        .roadmap-item p {
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+        }
+
+        .footer {
+            background: rgba(10, 14, 23, 0.9);
+            border-top: 1px solid var(--border-color);
+            padding: 32px 0;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .footer p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal-delay-1 { transition-delay: 0.1s; }
+        .reveal-delay-2 { transition-delay: 0.2s; }
+        .reveal-delay-3 { transition-delay: 0.3s; }
+        .reveal-delay-4 { transition-delay: 0.4s; }
+        .reveal-delay-5 { transition-delay: 0.5s; }
+        .reveal-delay-6 { transition-delay: 0.6s; }
+
+        @media (max-width: 1024px) {
+            .cards-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+            .process-steps { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        }
+
+        @media (max-width: 768px) {
+            .navbar-links {
+                display: none;
+                flex-direction: column;
+                position: absolute;
+                top: 100%;
+                right: 0;
+                left: 0;
+                background: rgba(10, 14, 23, 0.98);
+                backdrop-filter: blur(20px);
+                border-bottom: 1px solid var(--border-color);
+                padding: 16px 24px;
+                gap: 4px;
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            }
+
+            .navbar-links.open { display: flex; }
+
+            .navbar-links a {
+                padding: 12px 16px;
+                font-size: 0.95rem;
+                width: 100%;
+                text-align: right;
+            }
+
+            .hamburger { display: flex; }
+
+            .hero h1 { font-size: 1.8rem; }
+            .hero p { font-size: 1rem; }
+            .hero-stats { gap: 20px; }
+            .hero-stat-value { font-size: 1.5rem; }
+
+            section { padding: 60px 0; }
+            .section-title h2 { font-size: 1.6rem; }
+            .cards-grid { grid-template-columns: 1fr; gap: 14px; }
+            .process-steps { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .roadmap { padding-right: 24px; }
+            .roadmap-item::before { right: -19px; width: 10px; height: 10px; }
+            .risk-item { padding: 14px 16px; }
+            .btn { padding: 12px 24px; font-size: 0.9rem; }
+        }
+
+        @media (max-width: 480px) {
+            .process-steps { grid-template-columns: 1fr; }
+            .hero-stats { flex-direction: column; gap: 12px; }
+            .container { padding: 0 16px; }
+            .navbar-brand { font-size: 1rem; }
+            .navbar-brand .logo-icon { width: 32px; height: 32px; font-size: 1rem; }
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(0, 240, 255, 0.6); }
+
+        .glow-orb {
+            position: fixed;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            filter: blur(80px);
+            opacity: 0.4;
+            animation: orbFloat 6s ease-in-out infinite;
+        }
+
+        .glow-orb.orb-1 {
+            width: 400px;
+            height: 400px;
+            background: var(--accent-blue);
+            top: -100px;
+            right: -100px;
+            opacity: 0.2;
+        }
+
+        .glow-orb.orb-2 {
+            width: 350px;
+            height: 350px;
+            background: var(--accent-purple);
+            bottom: -50px;
+            left: -50px;
+            opacity: 0.15;
+            animation-delay: 3s;
+        }
+
+        @keyframes orbFloat {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-30px, 20px); }
+            50% { transform: translate(20px, -15px); }
+            75% { transform: translate(-10px, -30px); }
+        }
+
+        .typing-cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.2em;
+            background: var(--accent-cyan);
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        ::selection {
+            background: rgba(0, 240, 255, 0.3);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="networkCanvas"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="scanline"></div>
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <nav class="navbar" id="navbar">
+        <div class="container">
+            <a href="#" class="navbar-brand">
+                <div class="logo-icon">🚛</div>
+                <span>سامانه هوشمند لجستیک</span>
+            </a>
+            <div class="navbar-links" id="navLinks">
+                <a href="#summary" class="active">خلاصه مدیریتی</a>
+                <a href="#services">برنامه‌های پیشنهادی</a>
+                <a href="#architecture">معماری برنامه</a>
+                <a href="#process">فرایند اجرا</a>
+                <a href="#pricing">شفافیت قیمت</a>
+                <a href="#roadmap">نقشه راه</a>
+            </div>
+            <div class="hamburger" id="hamburgerBtn" aria-label="منو">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero" id="hero">
+        <div class="container">
+            <div class="hero-content">
+                <div class="hero-badge">🔷 پروپوزال بهینه‌سازی حمل‌ونقل و لجستیک</div>
+                <h1>سامانه هوشمند<br>حمل بار و لجستیک</h1>
+                <p>
+                    طراحی سامانه آنلاین برای شفافیت قیمت‌گذاری، تسریع پاسخگویی و یکپارچه‌سازی اطلاعات
+                    رانندگان، کارگران و نمایندگی‌ها با رویکرد هوش مصنوعی و ERP
+                </p>
+                <div class="hero-actions">
+                    <a href="#summary" class="btn btn-primary">مطالعه طرح</a>
+                    <a href="#architecture" class="btn btn-secondary">مشاهده برنامه‌ها</a>
+                </div>
+                <div class="hero-stats">
+                    <div class="hero-stat">
+                        <div class="hero-stat-value">۴</div>
+                        <div class="hero-stat-label">محور اصلی برنامه</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="hero-stat-value">۶</div>
+                        <div class="hero-stat-label">چالش کلیدی</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="hero-stat-value">۱۲</div>
+                        <div class="hero-stat-label">گام اجرایی</div>
+                    </div>
+                    <div class="hero-stat">
+                        <div class="hero-stat-value">۳</div>
+                        <div class="hero-stat-label">بازه زمانی</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="summary">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش اول</div>
+                <h2>چشم‌انداز و همکاری مشترک</h2>
+                <p class="description">
+                    نگاه به آینده دیجیتال حمل‌ونقل و همکاری نمایندگان با شرکت معظم بادپا
+                </p>
+            </div>
+            <div class="cards-grid">
+                <div class="card reveal">
+                    <div class="card-icon">🎯</div>
+                    <h3>چشم‌انداز دیجیتال</h3>
+                    <p>باور به آینده‌ای روشن‌تر با خدمات آنلاین در بستر حمل‌ونقل دیجیتال، سرعت بالا و پاسخگویی بهتر به مشتریان.</p>
+                    <span class="card-tag">چشم‌انداز</span>
+                </div>
+                <div class="card reveal reveal-delay-1">
+                    <div class="card-icon">🤝</div>
+                    <h3>همکاری مشترک</h3>
+                    <p>همکاری میان نمایندگان و شرکت بادپا در راستای ایجاد بازارهای جدید، تسهیل هماهنگی و مدیریت محلی و منطقه‌ای.</p>
+                    <span class="card-tag">همکاری</span>
+                </div>
+                <div class="card reveal reveal-delay-2">
+                    <div class="card-icon">⚡</div>
+                    <h3>پاسخگویی سریع</h3>
+                    <p>دسترسی به اطلاعات قوی و پاسخگویی سریع به نیازهای بازار لازمه هر نماینده قدرتمند است.</p>
+                    <span class="card-tag">نیاز کلیدی</span>
+                </div>
+                <div class="card reveal reveal-delay-3">
+                    <div class="card-icon">🏷️</div>
+                    <h3>بازسازی برند</h3>
+                    <p>جلوگیری از فراموشی نام نیک بادپا با برندینگ در لباس رانندگان، خودروها و اطلاع‌رسانی درست.</p>
+                    <span class="card-tag">برندینگ</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="problem">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش دوم</div>
+                <h2>بیان مسئله</h2>
+                <p class="description">
+                    چالش‌هایی که دیجیتالی‌سازی باید آن‌ها را برطرف کند
+                </p>
+            </div>
+            <div class="cards-grid">
+                <div class="card reveal">
+                    <div class="card-icon">⏱️</div>
+                    <h3>سرعت پایین پاسخگویی</h3>
+                    <p>تأخیر در پاسخگویی به مشتریان در بازار رقابتی حمل‌ونقل، از دست دادن مشتریان را در پی دارد.</p>
+                </div>
+                <div class="card reveal reveal-delay-1">
+                    <div class="card-icon">🧮</div>
+                    <h3>خطا در قیمت‌گذاری</h3>
+                    <p>قیمت‌گذاری شفاهی و عدم دقت در اجزای سفارش، موجب نارضایتی مشتری و اختلاف می‌شود.</p>
+                </div>
+                <div class="card reveal reveal-delay-2">
+                    <div class="card-icon">🔍</div>
+                    <h3>عدم شفافیت فرمول قیمت</h3>
+                    <p>نبود فرمول مشخص و شفاف برای قیمت‌گذاری کالا و خدمات حمل‌ونقل.</p>
+                </div>
+                <div class="card reveal reveal-delay-3">
+                    <div class="card-icon">🗂️</div>
+                    <h3>عدم دسترسی به اطلاعات</h3>
+                    <p>عدم دسترسی نمایندگان به اطلاعات رانندگان و کارگران هر منطقه.</p>
+                </div>
+                <div class="card reveal reveal-delay-4">
+                    <div class="card-icon">🔗</div>
+                    <h3>عدم یکپارچگی</h3>
+                    <p>قیمت و اطلاعات به‌صورت یکپارچه در سراسر کشور وجود ندارد.</p>
+                </div>
+                <div class="card reveal reveal-delay-5">
+                    <div class="card-icon">📢</div>
+                    <h3>ضعف برندینگ</h3>
+                    <p>عدم اطلاع‌رسانی درست، رقابت بالا و نبود برندینگ در لباس رانندگان و خودروها.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="services">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش سوم</div>
+                <h2>رویکرد پیشنهادی و برنامه‌های سه‌گانه</h2>
+                <p class="description">
+                    برنامه‌های کوتاه‌مدت، میان‌مدت و بلندمدت برای اصلاح ساختار
+                </p>
+            </div>
+            <div class="table-wrapper reveal">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>بازه / محور</th>
+                            <th>برنامه‌های کلیدی</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>رویکرد پیشنهادی</td>
+                            <td>طراحی جدید برای بهینه‌سازی خدمات لجستیک و حمل‌ونقل با همکاری مدیران ارشد بادپا</td>
+                        </tr>
+                        <tr>
+                            <td>کوتاه‌مدت</td>
+                            <td>انسجام اطلاعات رانندگان، افزایش سرعت پاسخگویی، کاهش خطا در قیمت‌گذاری</td>
+                        </tr>
+                        <tr>
+                            <td>میان‌مدت</td>
+                            <td>ایجاد اتاق فکر مشترک، توسعه مدل دیجیتال اولیه، ایجاد شبکه دیجیتال نمایندگان</td>
+                        </tr>
+                        <tr>
+                            <td>بلندمدت</td>
+                            <td>استقرار ERP، راه‌اندازی CRM، مدیریت پروژه، کنترل انبار و بسته‌بندی، ابرسامانه حمل‌ونقل</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section id="architecture">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش چهارم</div>
+                <h2>جزئیات برنامه‌های کوتاه‌مدت، میان‌مدت و بلندمدت</h2>
+                <p class="description">
+                    هر بازه زمانی بر اساس رویکرد اصلاحی و نیازهای شناسایی‌شده
+                </p>
+            </div>
+            <div class="cards-grid">
+                <div class="card reveal">
+                    <div class="card-icon">🧩</div>
+                    <h3>کوتاه‌مدت: انسجام و سرعت</h3>
+                    <p>
+                        ساماندهی اطلاعات رانندگان و کارگران بر اساس استان، شهرستان و منطقه؛ ارائه فرمول قیمت به نمایندگان؛
+                        کاهش زمان پاسخگویی از ۳۰ دقیقه به چند ثانیه.
+                    </p>
+                    <span class="card-tag">کوتاه‌مدت</span>
+                </div>
+                <div class="card reveal reveal-delay-1">
+                    <div class="card-icon">🤖</div>
+                    <h3>کوتاه‌مدت: کاهش خطا</h3>
+                    <p>
+                        شفاف‌سازی فرمول قیمت‌گذاری و طراحی فرم‌های الکترونیکی هوشمند برای حذف خطاهای انسانی
+                        و تسریع محاسبات.
+                    </p>
+                    <span class="card-tag">کوتاه‌مدت</span>
+                </div>
+                <div class="card reveal reveal-delay-2">
+                    <div class="card-icon">🧠</div>
+                    <h3>میان‌مدت: یکپارچه‌سازی</h3>
+                    <p>
+                        ایجاد اتاق فکر مشترک، توسعه مدل دیجیتال اولیه به مدل ارتقایافته و ایجاد شبکه دیجیتال
+                        میان تمام نمایندگان.
+                    </p>
+                    <span class="card-tag">میان‌مدت</span>
+                </div>
+                <div class="card reveal reveal-delay-3">
+                    <div class="card-icon">🏢</div>
+                    <h3>بلندمدت: مدیریت جامع</h3>
+                    <p>
+                        استقرار ERP، CRM، مدیریت پروژه و نظارت یکپارچه بر انبار، بسته‌بندی و خدمات
+                        با استاندارد ISO 9001.
+                    </p>
+                    <span class="card-tag">بلندمدت</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="process">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش پنجم</div>
+                <h2>فرایند اجرای طرح</h2>
+                <p class="description">
+                    ۱۲ گام از انسجام اطلاعات تا راه‌اندازی ابرسامانه حمل‌ونقل
+                </p>
+            </div>
+            <div class="process-steps">
+                <div class="process-step reveal">
+                    <div class="step-number">۱</div>
+                    <h4>مطالعه وضع موجود</h4>
+                    <p>بررسی چالش‌ها و داده‌های فعلی</p>
+                </div>
+                <div class="process-step reveal reveal-delay-1">
+                    <div class="step-number">۲</div>
+                    <h4>انسجام اطلاعات</h4>
+                    <p>ساماندهی اطلاعات رانندگان و کارگران به تفکیک مناطق</p>
+                </div>
+                <div class="process-step reveal reveal-delay-2">
+                    <div class="step-number">۳</div>
+                    <h4>شفاف‌سازی فرمول قیمت</h4>
+                    <p>تدوین و ارائه فرمول قیمت‌گذاری به نمایندگان</p>
+                </div>
+                <div class="process-step reveal reveal-delay-3">
+                    <div class="step-number">۴</div>
+                    <h4>طراحی نمونه اولیه</h4>
+                    <p>ساخت فرم الکترونیکی و سامانه محاسبات دیجیتال</p>
+                </div>
+                <div class="process-step reveal reveal-delay-4">
+                    <div class="step-number">۵</div>
+                    <h4>کاهش زمان پاسخگویی</h4>
+                    <p>از ۳۰ دقیقه به چند ثانیه</p>
+                </div>
+                <div class="process-step reveal reveal-delay-5">
+                    <div class="step-number">۶</div>
+                    <h4>حذف خطاهای انسانی</h4>
+                    <p>دیجیتالی‌سازی محاسبات هزینه‌ها و قیمت‌ها</p>
+                </div>
+                <div class="process-step reveal">
+                    <div class="step-number">۷</div>
+                    <h4>ایجاد اتاق فکر</h4>
+                    <p>تشکیل اتاق‌های فکر مشترک برای برنامه‌ریزی میان‌مدت</p>
+                </div>
+                <div class="process-step reveal reveal-delay-1">
+                    <div class="step-number">۸</div>
+                    <h4>توسعه مدل دیجیتال</h4>
+                    <p>ارتقای نمونه اولیه به مدل یکپارچه</p>
+                </div>
+                <div class="process-step reveal reveal-delay-2">
+                    <div class="step-number">۹</div>
+                    <h4>شبکه نمایندگان</h4>
+                    <p>اتصال نمایندگان سراسر کشور در یک شبکه دیجیتال</p>
+                </div>
+                <div class="process-step reveal reveal-delay-3">
+                    <div class="step-number">۱۰</div>
+                    <h4>استقرار ERP</h4>
+                    <p>پیاده‌سازی پلتفرم جامع مدیریت منابع</p>
+                </div>
+                <div class="process-step reveal reveal-delay-4">
+                    <div class="step-number">۱۱</div>
+                    <h4>راه‌اندازی CRM</h4>
+                    <p>مدیریت ارتباط با مشتریان و نمایندگان</p>
+                </div>
+                <div class="process-step reveal reveal-delay-5">
+                    <div class="step-number">۱۲</div>
+                    <h4>ابرسامانه حمل‌ونقل</h4>
+                    <p>یکپارچه‌سازی حمل‌ونقل، انبارداری، بسته‌بندی و پرداخت</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="pricing">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش ششم</div>
+                <h2>شفافیت قیمت‌گذاری و محاسبات دیجیتال</h2>
+                <p class="description">
+                    حذف خطا و افزایش سرعت در قیمت‌گذاری
+                </p>
+            </div>
+            <div class="cards-grid">
+                <div class="card reveal">
+                    <div class="card-icon">💰</div>
+                    <h3>شفاف‌سازی فرمول قیمت</h3>
+                    <p>
+                        در اختیار قرار دادن فرمول یا روش قیمت‌گذاری به نمایندگان برای پاسخگویی سریع و دقیق
+                        به مشتریان.
+                    </p>
+                    <span class="card-tag">شفافیت</span>
+                </div>
+                <div class="card reveal reveal-delay-1">
+                    <div class="card-icon">⚡</div>
+                    <h3>کاهش زمان پاسخگویی</h3>
+                    <p>
+                        کاهش زمان قیمت‌دهی از حدود ۳۰ دقیقه به کمتر از چند ثانیه با سامانه محاسبات دیجیتال.
+                    </p>
+                    <span class="card-tag">سرعت</span>
+                </div>
+                <div class="card reveal reveal-delay-2">
+                    <div class="card-icon">🧾</div>
+                    <h3>حذف خطای انسانی</h3>
+                    <p>
+                        طراحی فرم‌های الکترونیکی هوشمند برای حذف خطاهای قیمت‌گذاری و جلوگیری از اختلاف
+                        میان راننده و مشتری.
+                    </p>
+                    <span class="card-tag">دقت</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="risks">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش هفتم</div>
+                <h2>چالش‌ها و راهکارهای پیشنهادی</h2>
+            </div>
+            <div class="risk-item reveal">
+                <div class="risk-icon">🚫</div>
+                <div class="risk-text">
+                    <h4>مقاومت در برابر تغییر</h4>
+                    <p>آموزش و مشوق برای نمایندگان و رانندگان جهت پذیرش سامانه دیجیتال</p>
+                </div>
+            </div>
+            <div class="risk-item reveal reveal-delay-1">
+                <div class="risk-icon">📉</div>
+                <div class="risk-text">
+                    <h4>کندی در هماهنگی</h4>
+                    <p>ایجاد شبکه دیجیتال و اتاق فکر برای هماهنگی سریع میان نمایندگان</p>
+                </div>
+            </div>
+            <div class="risk-item reveal reveal-delay-2">
+                <div class="risk-icon">🧮</div>
+                <div class="risk-text">
+                    <h4>خطای قیمت‌گذاری</h4>
+                    <p>شفاف‌سازی فرمول قیمت و دیجیتالی‌سازی محاسبات</p>
+                </div>
+            </div>
+            <div class="risk-item reveal reveal-delay-3">
+                <div class="risk-icon">🔧</div>
+                <div class="risk-text">
+                    <h4>نبود زیرساخت اطلاعاتی</h4>
+                    <p>ساماندهی اطلاعات رانندگان و کارگران به تفکیک استان، شهرستان و منطقه</p>
+                </div>
+            </div>
+            <div class="risk-item reveal reveal-delay-4">
+                <div class="risk-icon">📢</div>
+                <div class="risk-text">
+                    <h4>ضعف برندینگ</h4>
+                    <p>بهره‌گیری از ظرفیت‌های تبلیغاتی و برندسازی برای احیای نام بادپا</p>
+                </div>
+            </div>
+            <div class="risk-item reveal reveal-delay-5">
+                <div class="risk-icon">🏢</div>
+                <div class="risk-text">
+                    <h4>عدم یکپارچگی سازمانی</h4>
+                    <p>استقرار ERP و ISO 9001 برای مدیریت جامع و یکپارچه</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="roadmap">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">بخش هشتم</div>
+                <h2>نقشه راه اجرا</h2>
+                <p class="description">
+                    سه بازه زمانی و پنج فاز اجرایی
+                </p>
+            </div>
+            <div class="roadmap">
+                <div class="roadmap-item reveal">
+                    <h4>فاز اول: انسجام و شفاف‌سازی اطلاعات</h4>
+                    <p>ساماندهی اطلاعات رانندگان و کارگران و ارائه فرمول قیمت به نمایندگان</p>
+                </div>
+                <div class="roadmap-item reveal reveal-delay-1">
+                    <h4>فاز دوم: توسعه سامانه محاسبات دیجیتال</h4>
+                    <p>طراحی فرم‌های الکترونیکی هوشمند و حذف خطاهای انسانی</p>
+                </div>
+                <div class="roadmap-item reveal reveal-delay-2">
+                    <h4>فاز سوم: ایجاد اتاق فکر و شبکه نمایندگان</h4>
+                    <p>هماهنگی میان نمایندگان و توسعه مدل دیجیتال اولیه</p>
+                </div>
+                <div class="roadmap-item reveal reveal-delay-3">
+                    <h4>فاز چهارم: استقرار ERP و CRM</h4>
+                    <p>مدیریت جامع منابع، ارتباط با مشتریان و مدیریت پروژه</p>
+                </div>
+                <div class="roadmap-item reveal reveal-delay-4">
+                    <h4>فاز پنجم: راه‌اندازی ابرسامانه حمل‌ونقل</h4>
+                    <p>یکپارچه‌سازی حمل‌ونقل، انبارداری، بسته‌بندی و پرداخت در محل</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="conclusion">
+        <div class="container">
+            <div class="section-title reveal">
+                <div class="subtitle">جمع‌بندی</div>
+                <h2>جمع‌بندی و پیشنهاد</h2>
+                <p class="description">
+                    آمادگی برای همکاری در تحول دیجیتال حمل‌ونقل و لجستیک
+                </p>
+            </div>
+            <div class="card reveal" style="max-width: 800px; margin: 0 auto; text-align: center;">
+                <div class="card-icon" style="margin: 0 auto 16px;">🚀</div>
+                <h3 style="font-size: 1.4rem;">آماده همکاری برای تحول دیجیتال</h3>
+                <p style="font-size: 1rem; color: var(--text-secondary);">
+                    شرکت زنجیره تأمین صدر آسیا با کادری متخصص در تبلیغات، هوش مصنوعی و برنامه‌نویسی، آماده
+                    مشاوره، طراحی و نظارت بر اجرای سامانه هوشمند حمل بار و لجستیک برای شرکت معظم بادپا است.
+                </p>
+                <div style="margin-top: 24px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                    <a href="#hero" class="btn btn-primary">بازگشت به بالا</a>
+                    <a href="#architecture" class="btn btn-secondary">مشاهده جزئیات برنامه‌ها</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <p>© ۱۴۰۳ — طرح سامانه هوشمند حمل بار و لجستیک | تمامی حقوق محفوظ است</p>
+        </div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('networkCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouseX = -1000;
+        let mouseY = -1000;
+        const PARTICLE_COUNT = 80;
+        const CONNECTION_DISTANCE = 150;
+        const MOUSE_DISTANCE = 200;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.4;
+                this.vy = (Math.random() - 0.5) * 0.4;
+                this.radius = Math.random() * 2.5 + 1;
+                this.color = `hsla(${190 + Math.random() * 60}, 90%, 65%, 0.7)`;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+
+                const dx = this.x - mouseX;
+                const dy = this.y - mouseY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < MOUSE_DISTANCE && dist > 0) {
+                    const force = (MOUSE_DISTANCE - dist) / MOUSE_DISTANCE;
+                    this.vx += (dx / dist) * force * 0.08;
+                    this.vy += (dy / dist) * force * 0.08;
+                    this.vx *= 0.98;
+                    this.vy *= 0.98;
+                }
+
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                if (speed > 1.5) {
+                    this.vx = (this.vx / speed) * 1.5;
+                    this.vy = (this.vy / speed) * 1.5;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+
+                ctx.shadowColor = 'rgba(0, 240, 255, 0.5)';
+                ctx.shadowBlur = 8;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            particles.push(new Particle());
+        }
+
+        function drawConnections() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < CONNECTION_DISTANCE) {
+                        const opacity = (1 - dist / CONNECTION_DISTANCE) * 0.35;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.strokeStyle = `rgba(0, 240, 255, ${opacity})`;
+                        ctx.lineWidth = 0.6;
+                        ctx.stroke();
+                    }
+                }
+
+                const dx = particles[i].x - mouseX;
+                const dy = particles[i].y - mouseY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < MOUSE_DISTANCE) {
+                    const opacity = (1 - dist / MOUSE_DISTANCE) * 0.6;
+                    ctx.beginPath();
+                    ctx.moveTo(particles[i].x, particles[i].y);
+                    ctx.lineTo(mouseX, mouseY);
+                    ctx.strokeStyle = `rgba(0, 240, 255, ${opacity})`;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function animateNetwork() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            drawConnections();
+            requestAnimationFrame(animateNetwork);
+        }
+
+        animateNetwork();
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            mouseX = -1000;
+            mouseY = -1000;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                mouseX = e.touches[0].clientX;
+                mouseY = e.touches[0].clientY;
+            }
+        });
+
+        window.addEventListener('touchend', () => {
+            mouseX = -1000;
+            mouseY = -1000;
+        });
+
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 80) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        const hamburgerBtn = document.getElementById('hamburgerBtn');
+        const navLinks = document.getElementById('navLinks');
+
+        hamburgerBtn.addEventListener('click', () => {
+            navLinks.classList.toggle('open');
+        });
+
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                navLinks.classList.remove('open');
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!navbar.contains(e.target) && navLinks.classList.contains('open')) {
+                navLinks.classList.remove('open');
+            }
+        });
+
+        const sections = document.querySelectorAll('section[id]');
+        const navAnchors = document.querySelectorAll('.navbar-links a');
+
+        function updateActiveNav() {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop - 120;
+                const sectionBottom = sectionTop + section.offsetHeight;
+                if (window.scrollY >= sectionTop && window.scrollY < sectionBottom) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navAnchors.forEach(anchor => {
+                anchor.classList.remove('active');
+                if (anchor.getAttribute('href') === '#' + current) {
+                    anchor.classList.add('active');
+                }
+            });
+        }
+
+        window.addEventListener('scroll', updateActiveNav);
+        updateActiveNav();
+
+        const revealElements = document.querySelectorAll('.reveal');
+
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, {
+            threshold: 0.08,
+            rootMargin: '0px 0px -40px 0px'
+        });
+
+        revealElements.forEach(el => revealObserver.observe(el));
+
+        function animateCounter(element, target, duration = 1500) {
+            const start = 0;
+            const startTime = performance.now();
+
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const current = Math.floor(eased * target);
+
+                element.textContent = current.toLocaleString('fa-IR');
+
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                } else {
+                    element.textContent = target.toLocaleString('fa-IR');
+                }
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        const heroStats = document.querySelectorAll('.hero-stat-value');
+        const statValues = [4, 6, 12, 3];
+        const statObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry, index) => {
+                if (entry.isIntersecting) {
+                    animateCounter(entry.target, statValues[index] || 4);
+                    statObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.5 });
+
+        heroStats.forEach(stat => statObserver.observe(stat));
+    </script>
+</body>
+              </html>
